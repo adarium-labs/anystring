@@ -24,14 +24,8 @@ package body String_Types
   with SPARK_Mode => Off
 is
 
-   function Length (Source : String_Type) return Natural
-   is (VSS_Operations.Length (Unwrap (Source)));
-
    function Is_Empty (Source : String_Type) return Boolean
    is (VSS_Operations.Is_Empty (Unwrap (Source)));
-
-   function Null_String_Value return String_Type
-   is (Empty_String);
 
    function Get_Length (Source : String_Type) return Natural
    is (VSS_Strings.Get_Length (Unwrap (Source)));

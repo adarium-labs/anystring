@@ -442,12 +442,15 @@ is
    ---------------------------------------------------------------------------
 
 private
-   pragma SPARK_Mode (Off);
-
    --  The full view of String_Type, and the only bridge to the Virtual_String
    --  representation. Wrap and Unwrap are private: a client cannot name them.
    --  The children of String_Types see this part and use the bridge.
-
+   --
+   --  This part is SPARK On (no SPARK_Mode Off here): Empty_String is a
+   --  full constant declaration that GNATprove must see with its initial
+   --  value, so that Length (Empty_String) = 0 is provable from the Post of
+   --  Null_String_Value. Bodies that SPARK cannot analyse are marked with
+   --  SPARK_Mode => Off on the declaration itself.
    type String_Type is record
       Value : VSS.Strings.Virtual_String;
    end record;
@@ -458,7 +461,25 @@ private
    function Unwrap (Source : String_Type) return VSS.Strings.Virtual_String
    is (Source.Value);
 
-   Empty_String : constant String_Type := (Value => VSS_Operations.Null_Virtual_String);
+   --  Length and Null_String_Value are completed here, not in the package
+   --  body, for elaboration: the declaration of Empty_String below calls
+   --  Null_String_Value while this specification is elaborated. That call
+   --  runs Null_String_Value's Post, which calls Length. A body in the .adb
+   --  would not be elaborated yet (access before elaboration, SPARK RM
+   --  7.7(3): the call must lie within the early call region of the body).
+   --  Both bodies are expression functions with SPARK_Mode => Off, so their
+   --  declared contracts are trusted, as before (docs/proof-boundaries.md).
+   function Length (Source : String_Type) return Natural
+   is (VSS_Operations.Length (Unwrap (Source)))
+   with SPARK_Mode => Off;
+
+   function Null_String_Value return String_Type
+   is ((Value => VSS_Operations.Null_Virtual_String))
+   with SPARK_Mode => Off;
+
+   --  Full declaration: GNATprove sees the call and the Post of
+   --  Null_String_Value, so Length (Empty_String) = 0 is provable.
+   Empty_String : constant String_Type := Null_String_Value;
 
    type UTF_8_Decode_Result is record
       Inner : VSS_UTF_8_Results.UTF_8_Decode_Result;
