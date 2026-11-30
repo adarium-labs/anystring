@@ -18,7 +18,7 @@ Both use `--no-subprojects`, so dependency crates are never analysed.
 |-------------|----------|
 | `Length (Source)` | `Global => null` |
 | `Null_String_Value` | `Global => null`; `Post => Length (Null_String_Value'Result) = 0` |
-| `Empty_String` | On standard, wide_string and vss `Empty_String : constant String_Type := Null_String_Value;`, so `Length (Empty_String) = 0` is provable. On wide_wide_string and uxstring `Empty_String` is a deferred constant completed in the SPARK_Mode Off private part, so its length is not provable there; the proof uses `Null_String_Value`, which has the same contract |
+| `Empty_String` | On standard and wide_string `Empty_String : constant String_Type := Null_String_Value;`, so `Length (Empty_String) = 0` is provable. On wide_wide_string, uxstring and vss `Empty_String` is a deferred constant completed in the SPARK_Mode Off private part (on vss, `(Value => VSS_Operations.Null_Virtual_String)`), so its length is not provable there; the proof uses `Null_String_Value`, which has the same contract |
 | `Is_Empty (Source)` | `Post => Is_Empty'Result = (Length (Source) = 0)` |
 | `"&"` String & String | `Pre => Length (Right) <= Natural'Last - Length (Left)`; `Post => Length ("&"'Result) = Length (Left) + Length (Right)` |
 | `"&"` String & Character, Character & String | `Pre => Length < Natural'Last`; `Post` adds 1 |
@@ -75,13 +75,12 @@ prover can use. No normalisation is applied on any backend.
 
 ### Where the contracted `"="` is the one used
 
-On wide_string and vss, `String_Type` is a subtype of the runtime type
-(`Unbounded_Wide_String`, and the tagged `VSS.Strings.Virtual_String`).
-`String_Types."="` is therefore a declaration in `String_Types`, not a
-primitive of that type. On wide_wide_string and uxstring `String_Type` is a
-private type declared in `String_Types`, so its `"="` is primitive. On standard
-`String_Type` is a subtype of `Unbounded_String`, and `"="` renames its
-primitive; the runtime Post is the same statement.
+On wide_string `String_Type` is a subtype of the runtime type
+(`Unbounded_Wide_String`), so `String_Types."="` is a declaration in
+`String_Types`, not a primitive of that type. On wide_wide_string, uxstring and
+vss `String_Type` is a private type declared in `String_Types`, so its `"="` is
+primitive. On standard `String_Type` is a subtype of `Unbounded_String`, and
+`"="` renames its primitive; the runtime Post is the same statement.
 
 | Backend | Direct call `X = Y` (where `String_Types` is visible) | Box default `"="` of a generic formal | Record component composition (predefined `=`) |
 |---------|------------------------------------------------------|---------------------------------------|----------------------------------------------|
@@ -89,7 +88,19 @@ primitive; the runtime Post is the same statement.
 | wide_wide_string | contracted | contracted | contracted (primitive of the private type) |
 | uxstring | contracted | contracted | contracted (primitive of the private type) |
 | wide_string | contracted | the directly visible `"="`: `String_Types."="` when `String_Types` is use-visible (the Aclida case); without that, not verified here | **not contracted**: the predefined `=` uses the primitive `Ada.Strings.Wide_Unbounded."="`, which has no Post here |
-| vss | contracted | the directly visible `"="`: `String_Types."="` when `String_Types` is use-visible (Aclida case); without that, not verified here | **not contracted**: uses the primitive `VSS.Strings."="` (`vss-strings.ads:197`, no Post). The SPARK formal containers' logic equality on the tagged subtype gives no congruence with `Length` or `To_UTF_8`. **Known residual**; a private wrapper of `String_Type` (as on wide_wide_string and uxstring) would remove it. Follow-up, not done here |
+| vss | contracted | contracted (the same `String_Types."="`, now a primitive of the private type) | contracted by construction: the predefined `=` of a record uses the primitive of its component type, `String_Types."="`. Not measured in this repository (see below) |
+
+Evidence and limits. The proof client (`proof/src/eq_client.ads`) exercises
+only direct calls, with `use String_Types`. The box-default row is from an
+Aclida diagnosis run at 9d53ff0 (the default actual was `String_Types."="`),
+not reproduced in this repository. The record-composition row on vss is not
+measured here: a record check in `proof/src` would also run on wide_string,
+where that composition is uncontracted, and the proof client must stay the
+same on every backend. The "no Post" rows of wide_string rely on its type
+declarations only. The vss container residual (the SPARK formal containers
+on `String_Type`, reported from the Aclida run at 9d53ff0) is expected to be
+gone after this change. It is not measured in this repository; the Aclida
+measurement is the orchestrator's.
 
 Evidence and limits. The proof client (`proof/src/eq_client.ads`) exercises
 only direct calls, with `use String_Types`. The box-default row is from an
@@ -134,7 +145,7 @@ Both projects were proved with `--mode=all --level=2 --checks-as-errors=on`.
 | `standard` | 80 / 0 | 109 / 0 | Bodies SPARK On, proved from `Ada.Strings.Unbounded` contracts |
 | `wide_string` | 20 / 0 | 49 / 0 | Off bodies: spec-level checks only |
 | `wide_wide_string` | 20 / 0 | 49 / 0 | Off bodies: spec-level checks only; `String_Type` is private, its full view and the bridge `Wrap` / `Unwrap` in the private part of `String_Types` (text-model section 9.6); `string_types-width.ads` is SPARK Off |
-| `vss` | 10 / 0 | 42 / 0 | Off bodies and OS-boundary units, see below |
+| `vss` | 521 / 0 | 567 / 0 | Off bodies and OS-boundary units, see below. `String_Type` is private (see "vss: private String_Type"). Counts are the GNATprove "Total" rows of the run at this change, not the earlier figures |
 | `uxstring` | 18 / 0 | 43 / 0 | `String_Type` is private, its full view and the bridge in the private part of `String_Types`, see "uxstring: private String_Type" |
 
 The check counts of the `wide_wide_string` and `uxstring` rows are from the earlier run. They were not recounted after the bridge change. The unproved count was re-verified on both backends and both projects (0).
@@ -219,10 +230,39 @@ stop compiling and must go through `String_Types`:
 `.Width` are now thin wrappers (real declarations plus bodies) instead of
 renames, for the same reason. Their specs are `SPARK_Mode => Off`.
 
-The other four backends are unchanged. The interface-identity rule between
+The same change was made on vss (section "vss: private String_Type" below).
+standard and wide_string are unchanged. The interface-identity rule between
 `string_types.ads` files therefore holds for the operation set and signatures
 in terms of `String_Type`, but not for the representation of `String_Type`
-(a private type on uxstring and wide_wide_string, a concrete type on standard, wide_string and vss).
+(a private type on uxstring, wide_wide_string and vss, a concrete type on
+standard and wide_string).
+
+## vss: private String_Type
+
+`String_Type` on vss is a private record whose full view holds a
+`VSS.Strings.Virtual_String`, as on uxstring. Its `Wrap` / `Unwrap` bridge and
+`Empty_String` are in the `SPARK_Mode => Off` private part of `String_Types`.
+Every former rename of `string_types.ads` is a declaration with the same
+profile; the contracts that the renamed generic entities carried are restated
+(`Get_Length`, `Is_Null_Or_Empty`, `Get_Element`, `First_Index`,
+`UTF_8_Is_Valid`, the decode accessors `Get_Value`, `Get_Error`,
+`Get_Value_Or`, and the width `Pre` conditions of `String_Types.Width`).
+
+A SPARK-On declaration whose body is SPARK Off carries `Global => null`, as
+`Length` does. Without it GNATprove reported "output global ... memory
+accessed through objects of access type" on these declarations (14 of them
+on the first attempt). Declarations marked `SPARK_Mode => Off` are not checked
+and carry no `Global`.
+
+`String_Types.Width.Grapheme` and `Width_Slice_Result` are now declared in the
+child with `String_Type` fields (as on wide_wide_string), and
+`Env_Processor` / `Env_Filter` take `String_Type` arguments. The
+`Default_Ellipsis` constant is a `String_Type`. `Grapheme_Cursor` and
+`Grapheme_View` are private, as before.
+
+`Grapheme.Slice` and `Width_Slice_Result.Result` are `String_Type`. The
+representation of `Grapheme_View` and `Grapheme_Cursor` is private to the
+child, so it cannot be built by a client.
 
 ## Case mapping: arithmetic proved, glue trusted
 

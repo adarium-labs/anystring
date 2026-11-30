@@ -22,9 +22,10 @@
 --  The public surface is the same as on the other backends. Only the full
 --  views of the private types differ.
 --
---  Every subprogram whose body is SPARK_Mode Off carries Global => null
---  (trusted, like Length). The Virtual_String representation is not
---  SPARK-annotated, so without it GNATprove infers memory-output globals.
+--  A SPARK-On declaration whose body is SPARK_Mode Off carries Global => null
+--  (trusted, like Length). Without it GNATprove reported "output global
+--  ... memory accessed through objects of access type" on these declarations.
+--  Declarations marked SPARK_Mode => Off are not checked and carry no Global.
 --
 --  To use this variant, set `STRING_TYPE` environment variable to `vss`.
 

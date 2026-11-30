@@ -300,10 +300,11 @@ above U+10FFFF.
 
 How the invariant holds, per back end:
 
-- `wide_wide_string` and `uxstring`: **by type**. `String_Type` is private: on
+- `wide_wide_string`, `uxstring` and `vss`: **by type**. `String_Type` is private: on
   `wide_wide_string` its full view wraps an `Unbounded_Wide_Wide_String`
   (private part of `String_Types`, bridge `Wrap` / `Unwrap`), on `uxstring` it wraps a
-  `UXStrings.UXString` (same place, same bridge). The only way to build or change a value is an operation of
+  `UXStrings.UXString` (same place, same bridge), on `vss` it wraps a
+  `VSS.Strings.Virtual_String` (same place, same bridge). The only way to build or change a value is an operation of
   `String_Types`, and every such operation stores scalars. The decode results
   (`UTF_8_Decode_Result`, `WWS_Decode_Result`) are private for the same reason. Before
   this change, on `wide_wide_string` `String_Type` was a public subtype of
@@ -311,8 +312,9 @@ How the invariant holds, per back end:
   `To_Unbounded_Wide_Wide_String` and `Append` stored U+D800 unchanged. A test cannot
   show that a compilation is rejected (see `Scalar_Ingress_Test`); the privacy is
   the enforcement.
-- `vss`: **by construction**. `String_Type` is `VSS.Strings.Virtual_String`, which holds
-  only valid code points; the character is converted with `To_Valid_Virtual_Character`.
+- `vss`: **by type and by construction**. `String_Type` is private (see the
+  bullet above); its full view holds a `VSS.Strings.Virtual_String`, which holds
+  only valid code points, so the wrapper adds no way to store a non-scalar.
 - `wide_string`: **by decoding**. `String_Type` is still a public subtype of
   `Ada.Strings.Wide_Unbounded.Unbounded_Wide_String`, so the native operations can store
   a lone surrogate. The API edge does not depend on that storage being clean: the

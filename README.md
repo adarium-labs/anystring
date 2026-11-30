@@ -29,7 +29,7 @@ choice is the right one in some context and the wrong one in another.
 | `wide_string`       | `Ada.Strings.Wide_Unbounded` (`Wide_Character`) | `Wide_Character` **code units**      |
 | `wide_wide_string`  | private, over `Ada.Strings.Wide_Wide_Unbounded` | `Wide_Wide_Character` **slots**      |
 | `uxstring`          | `UXStrings.UXString`                            | **Unicode code points**              |
-| `vss`               | `VSS.Strings.Virtual_String`                    | **Unicode code points**              |
+| `vss`               | private, over `VSS.Strings.Virtual_String`      | **Unicode code points**              |
 | `custom`            | your own backend at `STRING_PATH`               | up to you                            |
 
 ⚠️ The four columns count **different things**. See
