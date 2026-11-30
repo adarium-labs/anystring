@@ -18,6 +18,9 @@ package body String_Types
   with SPARK_Mode => Off
 is
 
+   function "=" (Left, Right : String_Type) return Boolean
+   is (VSS_Strings.Equal (Left, Right));
+
    function Is_Empty (Source : String_Type) return Boolean
    is (VSS_Operations.Is_Empty (Source));
 

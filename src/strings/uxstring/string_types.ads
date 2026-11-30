@@ -122,7 +122,22 @@ is
      Pre    => Length (New_Item) <= Natural'Last - Length (Source),
      Post   => Length (Source) = Length (Source'Old) + Length (New_Item);
 
-   function "=" (Left, Right : String_Type) return Boolean;
+   --  @summary Extract the storage as a Wide_Wide_String of code-points.
+   --  Total; never raises. UXString stores validated Unicode scalars.
+   --  Declared before "=", whose contract is stated in terms of it.
+   function To_Wide_Wide_String (Source : String_Type) return Wide_Wide_String
+   with Global => null;
+
+   --  @summary Equality of the stored code points. Lossless and total: two
+   --  values are equal exactly when their code-point sequences are equal.
+   --  No normalisation is applied.
+   function "=" (Left, Right : String_Type) return Boolean
+   with
+     Global => null,
+     Post   =>
+       "="'Result
+       = (Length (Left) = Length (Right)
+          and then To_Wide_Wide_String (Left) = To_Wide_Wide_String (Right));
 
    function "<" (Left, Right : String_Type) return Boolean;
 
@@ -172,10 +187,6 @@ is
    function From_UTF_8 (Source : String) return UTF_8_Decode_Result;
 
    --  ----- Wide_Wide_String boundary (code-point interchange) -----
-
-   --  @summary Extract the storage as a Wide_Wide_String of code-points.
-   --  Total; never raises. UXString stores validated Unicode scalars.
-   function To_Wide_Wide_String (Source : String_Type) return Wide_Wide_String;
 
    --  @summary Number of code points To_Wide_Wide_String (Source) yields.
    --  Equal to To_Wide_Wide_String (Source)'Length. O(1) (UXS5 stores code points).

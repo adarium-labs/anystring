@@ -106,7 +106,17 @@ is
      Pre    => Length (New_Item) <= Natural'Last - Length (Source),
      Post   => Length (Source) = Length (Source'Old) + Length (New_Item);
 
-   function "=" (Left, Right : String_Type) return Boolean renames Wide_Strings.Equal;
+   --  @summary Equality of the stored code units. Lossless: two values are
+   --  equal exactly when they have the same length and the same UTF-16 code
+   --  unit at every position (a lone surrogate differs from U+FFFD). No
+   --  normalisation is applied.
+   function "=" (Left, Right : String_Type) return Boolean
+   with
+     Global => null,
+     Post   =>
+       "="'Result
+       = (Length (Left) = Length (Right)
+          and then (for all I in 1 .. Length (Left) => Element (Left, I) = Element (Right, I)));
 
    function "<" (Left, Right : String_Type) return Boolean renames Wide_Strings.Less_Than;
 

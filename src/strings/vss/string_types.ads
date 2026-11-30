@@ -110,7 +110,19 @@ is
      Pre    => Length (New_Item) <= Natural'Last - Length (Source),
      Post   => Length (Source) = Length (Source'Old) + Length (New_Item);
 
-   function "=" (Left, Right : String_Type) return Boolean renames VSS_Strings.Equal;
+   function To_UTF_8 (Source : String_Type) return String renames VSS_Operations.To_UTF_8;
+
+   --  @summary Equality of the stored UTF-8 bytes. VSS compares the byte size
+   --  and then the bytes (VSS.Implementation.UTF8_Strings.Is_Equal), so this
+   --  is lossless and total. The null value and the empty value both give "".
+   --  No normalisation is applied. Declared with a contract, not a renaming.
+   function "=" (Left, Right : String_Type) return Boolean
+   with
+     Global => null,
+     Post   =>
+       "="'Result
+       = (Length (Left) = Length (Right)
+          and then To_UTF_8 (Left) = To_UTF_8 (Right));
 
    function "<" (Left, Right : String_Type) return Boolean renames VSS_Strings.Less_Than;
 
@@ -145,8 +157,6 @@ is
    function "=" (Left, Right : UTF_8_Decode_Error) return Boolean renames Anystrings_UTF_8."=";
 
    subtype UTF_8_Decode_Result is VSS_UTF_8_Results.UTF_8_Decode_Result;
-
-   function To_UTF_8 (Source : String_Type) return String renames VSS_Operations.To_UTF_8;
 
    function From_UTF_8 (Source : String) return UTF_8_Decode_Result renames VSS_UTF_8_Bridge.From_UTF_8_VSS;
 
