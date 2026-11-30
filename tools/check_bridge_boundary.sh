@@ -2,11 +2,11 @@
 #  tools/check_bridge_boundary.sh
 #
 #  Negative-compile check for the String_Type bridge. On the backends whose
-#  String_Type holds scalar values only (wide_wide_string and uxstring, see
-#  docs/text-model.md section 9.6), a client must NOT be able to name the
-#  bridge that turns an Ada unbounded / UXStrings value into String_Type:
-#  otherwise it could store a non-scalar (U+D800, U+110000) by skipping the
-#  sanitising API.
+#  String_Type holds scalar values only (wide_wide_string, uxstring and vss,
+#  see docs/text-model.md section 9.6), a client must NOT be able to name the
+#  bridge that turns an Ada unbounded / UXStrings / Virtual_String value into
+#  String_Type: otherwise it could store a value by skipping the sanitising
+#  API.
 #
 #  Each case compiles one small client program against the library built for
 #  the backend, from a throw-away project outside the repository.
@@ -26,7 +26,7 @@ ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 if [ "$#" -gt 0 ]; then
     BACKENDS=("$@")
 else
-    BACKENDS=("wide_wide_string" "uxstring")
+    BACKENDS=("wide_wide_string" "uxstring" "vss")
 fi
 
 WORK="$(mktemp -d)"
@@ -161,6 +161,33 @@ end Main;'
 with UXStrings;
 procedure Main is
    S : constant String_Types.String_Type := (Value => UXStrings.Null_UXString);
+begin
+   null;
+end Main;'
+            ;;
+        vss)
+            #  The bridge was VSS_Strings-level Virtual_String values, wrapped by
+            #  String_Types.Wrap. The unit String_Empty_Value was removed with the
+            #  wrapper; naming it must fail on the missing file.
+            probe "${backend}" neg_bridge_unit fail "${DIAG_UNIT_NOT_FOUND}" 'with String_Empty_Value;
+procedure Main is
+begin
+   null;
+end Main;'
+            #  Naming the bridge function of String_Types (private, not exported).
+            probe "${backend}" neg_wrap_function fail "${DIAG_NOT_VISIBLE}" 'with String_Types;
+with VSS.Strings;
+procedure Main is
+   S : constant String_Types.String_Type :=
+     String_Types.Wrap (VSS.Strings.Empty_Virtual_String);
+begin
+   null;
+end Main;'
+            #  Building the value by record aggregate on the private type.
+            probe "${backend}" neg_aggregate fail "${DIAG_PRIVATE_AGGREGATE}" 'with String_Types;
+with VSS.Strings;
+procedure Main is
+   S : constant String_Types.String_Type := (Value => VSS.Strings.Empty_Virtual_String);
 begin
    null;
 end Main;'

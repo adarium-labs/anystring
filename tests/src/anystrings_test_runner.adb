@@ -44,6 +44,7 @@ with Filesystem_Test;
 with Text_IO_Test;
 with String_Extension_Test;
 with Empty_String_Default_Test;
+with Private_String_Test;
 with Length_Contracts_Test;
 with EQ_Equivalence_Test;
 with Simple_To_Lower_Test;
@@ -90,6 +91,7 @@ procedure Anystrings_Test_Runner is
       S.Add_Test (new Scalar_Ingress_Test.Test_Case);
       S.Add_Test (new Scalar_Ingress_Width_Test.Test_Case);
       S.Add_Test (new Empty_String_Default_Test.Test_Case);
+      S.Add_Test (new Private_String_Test.Test_Case);
       S.Add_Test (new Cmdline_Test.Test_Case);
       S.Add_Test (new Filesystem_Test.Test_Case);
       S.Add_Test (new Text_IO_Test.Test_Case);
