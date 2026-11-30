@@ -1,8 +1,10 @@
-# Proof boundaries: length contracts on `String_Types`
+# Proof boundaries: length and equality contracts on `String_Types`
 
 The `String_Types` facade (`src/strings/<backend>/string_types.ads`) carries
 length contracts so that a SPARK client can prove, for example,
 `Length (A & B) = Length (A) + Length (B)` and the absence of overflow in `&`.
+It also states `"="` as an exact content equality, so that a SPARK client can
+prove that `"="` is reflexive, symmetric and transitive (see "Equality" below).
 This page records what GNATprove proves, what is trusted, and what is not
 claimed.
 
@@ -26,6 +28,62 @@ Both use `--no-subprojects`, so dependency crates are never analysed.
 | `Slice (Source, Low, High)` | `Pre => Low - 1 <= Length (Source) and then High <= Length (Source)`; `Post => Length (Slice'Result) = (if High < Low then 0 else High - Low + 1)` |
 | `To_String_Type (Source : String)` | standard, wide_string, wide_wide_string, vss: `Post => Length (To_String_Type'Result) = Source'Length`. uxstring: the same equality, **conditional** on ASCII input (see below) |
 | `To_Latin_1 (Source)` | `Post => To_Latin_1'Result'First = 1 and then To_Latin_1'Result'Length = Length (Source)` (wide_string, wide_wide_string, vss only, see below) |
+| `"=" (Left, Right)` on wide_string | `Global => null`; `Post => "="'Result = (Length (Left) = Length (Right) and then (for all I in 1 .. Length (Left) => Element (Left, I) = Element (Right, I)))` (exact, both directions) |
+| `"=" (Left, Right)` on wide_wide_string, uxstring | `Global => null`; `Post => "="'Result = (Length (Left) = Length (Right) and then To_Wide_Wide_String (Left) = To_Wide_Wide_String (Right))` |
+| `"=" (Left, Right)` on vss | `Global => null`; `Post => "="'Result = (Length (Left) = Length (Right) and then To_UTF_8 (Left) = To_UTF_8 (Right))` |
+| `"=" (Left, Right)` on standard | unchanged: a renaming of `Standard_Strings.Equal`, whose runtime Post states the equality of the `To_String` values |
+| `To_Wide_Wide_String (Source)` on uxstring | `Global => null` (trusted, as `Length`; the body is SPARK Off) |
+
+### Equality
+
+`"="` is the one operation whose result a proof needs to know exactly, since
+reflexivity, symmetry and transitivity follow from it. On each backend the
+Post states `"="` as an exact equality of a lossless observation of the stored
+content, in both directions (the Boolean result equals the observation's
+equality, not only an implication). The `Length` conjunct is redundant at run
+time (an equal observation already implies equal length), and it is there
+because `Length` is not linked to the observation by any contract that a
+prover can use. No normalisation is applied on any backend.
+
+- **standard.** `"="` is the `Ada.Strings.Unbounded` equality through the
+  renaming in `standard/string_types.ads`. It is not changed by this work, and
+  its Post is the GNAT runtime's (`a-strunb.ads`, lines 269-274), stating
+  equality of the `To_String` values, and is SPARK On there.
+- **wide_string.** The observation is the sequence of UTF-16 code units, read
+  through `Element`. The body in `wide_string/string_types.adb` forwards to
+  `Wide_Strings.Equal`, which compares the stored `Wide_String`, so a
+  lone surrogate and U+FFFD are different code units. The façade cannot store a
+  lone surrogate built by `&`: `Wide_String_Operations.From_Character` goes
+  through `From_Wide_Wide_String`, which stores U+FFFD
+  (`wide_string_operations.adb`, `From_Character`). So on this backend the
+  surrogate case is a fact about storage, not a case of `"="`; see "Not claimed".
+- **wide_wide_string.** The observation is `To_Wide_Wide_String`, which is
+  lossless here because the storage holds scalar values only (text-model
+  section 9.6). The body (`wide_wide_string/string_types.adb`, expression body)
+  forwards to `Wide_Wide_Strings.Equal` on the unwrapped values.
+- **uxstring.** The observation is `To_Wide_Wide_String` (code points, lossless:
+  UXString stores scalar values only). The body (`uxstring/string_types.adb`)
+  forwards to `UXString_Strings.Equal` (`uxstring/string_types.adb`, line 87). `To_Wide_Wide_String` now carries
+  `Global => null`, so the Post can name it; its body is SPARK Off, as for
+  `Length`.
+- **vss.** The observation is `To_UTF_8` (the stored UTF-8 bytes). The body
+  (`vss/string_types.adb`) forwards to `VSS_Strings.Equal`, which is
+  `VSS.Implementation.UTF8_Strings.Is_Equal`: it compares the byte size and then
+  the bytes (`vss_text`, `source/text/implementation/vss-implementation-utf8_strings.adb`,
+  checked in the 26.2.0 source). The null value and the empty value both give
+  the empty byte sequence, so they are equal.
+
+On every backend the bodies are SPARK Off: the Post is trusted, not proved. It
+is checked at run time by `tests/src/eq_equivalence_test.adb`, built with
+`-gnata`, which checks the result of `"="` and an independent observer on
+each case (equal text built by different paths, unequal text of equal and
+different length, empty values, composed against decomposed e-acute, and the
+surrogate case on wide_string).
+
+The client that uses the Post is `proof/src/eq_client.ads`: reflexivity,
+symmetry and transitivity as ghost lemmas, the claim procedures
+(`Reflexive`, `Symmetric`, `Transitive`, `Equal_Implies_Same_Length`), all
+proved on every backend from the Post alone.
 
 ### Asymmetry: `To_String_Type` on uxstring
 
@@ -55,6 +113,8 @@ Both projects were proved with `--mode=all --level=2 --checks-as-errors=on`.
 | `uxstring` | 18 / 0 | 43 / 0 | `String_Type` is private, its full view and the bridge in the private part of `String_Types`, see "uxstring: private String_Type" |
 
 The check counts of the `wide_wide_string` and `uxstring` rows are from the earlier run. They were not recounted after the bridge change. The unproved count was re-verified on both backends and both projects (0).
+
+After the equality change (`"="` contracts and `proof/src/eq_client.ads`), every backend was proved again with `tools/prove.sh`: 0 unproved in the library and in the client on standard, wide_string, wide_wide_string, uxstring and vss. The check counts above were not recounted for this change.
 
 ## uxstring: private String_Type
 
@@ -191,6 +251,11 @@ Length-contract bodies:
   `UXStrings`-typed implementation, wrap)
 - `vss/string_types.adb`
 
+Equality bodies (the `"="` bodies, see "Equality"): `wide_string/string_types.adb`
+(new forwarding body), `vss/string_types.adb` (new forwarding body), and the
+existing expression bodies of `wide_wide_string` and `uxstring`. The tests that
+check them run under `-gnata` (`tests/src/eq_equivalence_test.adb`).
+
 OS-boundary units (not part of the length surface; SPARK Off so their
 access-type globals do not enter the analysis; vss only):
 - `vss/vss_text_io.ads`, `vss/vss_environment.ads`, `vss/vss_command_line.ads`
@@ -216,3 +281,14 @@ use VSS types with access-type globals. No client may rely on them in SPARK.
   promise.
 - **Generic `Anystrings`.** The generic signature (`src/anystrings.ads`) is
   unchanged. Its formals carry no contracts.
+- **A lone surrogate as a distinct value on wide_string.** The façade stores a
+  lone surrogate as U+FFFD (`wide_string_operations.adb`, `From_Character`), so
+  no public value holds one. `"="` compares the stored code units exactly, but
+  the case "lone surrogate against U+FFFD is unequal" cannot be built through
+  `String_Types`. The test checks the storage fact instead.
+- **The formal container instance with the default `"="`.**
+  `SPARK.Containers.Formal.Unbounded_Vectors (Positive, String_Type)` is not
+  instantiated by `proof/src/eq_client.ads`. The SPARK containers come from
+  `sparklib`, which is not a dependency of this crate, and `spark.ads` is not on
+  the client's project path. The three ghost lemmas the generic takes are proved
+  as above, so the instance needs only the container dependency.
