@@ -26,7 +26,18 @@ project Prove_Client is
          Latin_1_Excluded := ("latin_1_client.ads", "latin_1_client.adb");
    end case;
 
-   for Excluded_Source_Files use Latin_1_Excluded;
+   --  Empty_String is provable from its declaration only on vss (the private
+   --  part of String_Types is SPARK On there). The fact does not hold on the
+   --  other backends, so their proof does not include the check.
+   Empty_Excluded := ();
+   case String_Type is
+      when "vss" =>
+         null;
+      when others =>
+         Empty_Excluded := ("empty_string_client.ads", "empty_string_client.adb");
+   end case;
+
+   for Excluded_Source_Files use Latin_1_Excluded & Empty_Excluded;
 
    package Compiler is
       for Default_Switches ("Ada") use ("-gnat2022");
