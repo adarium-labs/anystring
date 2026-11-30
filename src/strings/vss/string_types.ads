@@ -116,6 +116,9 @@ is
    --  and then the bytes (VSS.Implementation.UTF8_Strings.Is_Equal), so this
    --  is lossless and total. The null value and the empty value both give "".
    --  No normalisation is applied. Declared with a contract, not a renaming.
+   --  Not a primitive of the runtime type: record composition uses
+   --  VSS.Strings."=", which has no contract (docs/proof-boundaries.md,
+   --  "Where the contracted = is the one used").
    function "=" (Left, Right : String_Type) return Boolean
    with
      Global => null,

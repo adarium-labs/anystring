@@ -106,10 +106,12 @@ is
      Pre    => Length (New_Item) <= Natural'Last - Length (Source),
      Post   => Length (Source) = Length (Source'Old) + Length (New_Item);
 
-   --  @summary Equality of the stored code units. Lossless: two values are
-   --  equal exactly when they have the same length and the same UTF-16 code
-   --  unit at every position (a lone surrogate differs from U+FFFD). No
-   --  normalisation is applied.
+   --  @summary Equality of the stored code units: equal exactly when the
+   --  lengths and every UTF-16 code unit agree. No normalisation. The public
+   --  constructors store a lone surrogate as U+FFFD, so no public value holds
+   --  one. Not a primitive of the runtime type: a client's record composition
+   --  and instances without use-visibility of String_Types use the runtime
+   --  "=" (docs/proof-boundaries.md, "Where the contracted = is the one used").
    function "=" (Left, Right : String_Type) return Boolean
    with
      Global => null,

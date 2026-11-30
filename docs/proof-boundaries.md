@@ -73,6 +73,31 @@ prover can use. No normalisation is applied on any backend.
   checked in the 26.2.0 source). The null value and the empty value both give
   the empty byte sequence, so they are equal.
 
+### Where the contracted `"="` is the one used
+
+On wide_string and vss, `String_Type` is a subtype of the runtime type
+(`Unbounded_Wide_String`, and the tagged `VSS.Strings.Virtual_String`).
+`String_Types."="` is therefore a declaration in `String_Types`, not a
+primitive of that type. On wide_wide_string and uxstring `String_Type` is a
+private type declared in `String_Types`, so its `"="` is primitive. On standard
+`String_Type` is a subtype of `Unbounded_String`, and `"="` renames its
+primitive; the runtime Post is the same statement.
+
+| Backend | Direct call `X = Y` (where `String_Types` is visible) | Box default `"="` of a generic formal | Record component composition (predefined `=`) |
+|---------|------------------------------------------------------|---------------------------------------|----------------------------------------------|
+| standard | the renamed primitive, runtime Post (`a-strunb.ads:269-274`) | that primitive | the same primitive |
+| wide_wide_string | contracted | contracted | contracted (primitive of the private type) |
+| uxstring | contracted | contracted | contracted (primitive of the private type) |
+| wide_string | contracted | the directly visible `"="`: `String_Types."="` when `String_Types` is use-visible (the Aclida case); without that, not verified here | **not contracted**: the predefined `=` uses the primitive `Ada.Strings.Wide_Unbounded."="`, which has no Post here |
+| vss | contracted | the directly visible `"="`: `String_Types."="` when `String_Types` is use-visible (Aclida case); without that, not verified here | **not contracted**: uses the primitive `VSS.Strings."="` (`vss-strings.ads:197`, no Post). The SPARK formal containers' logic equality on the tagged subtype gives no congruence with `Length` or `To_UTF_8`. **Known residual**; a private wrapper of `String_Type` (as on wide_wide_string and uxstring) would remove it. Follow-up, not done here |
+
+Evidence and limits. The proof client (`proof/src/eq_client.ads`) exercises
+only direct calls, with `use String_Types`. The box-default row is from an
+Aclida diagnosis run at 9d53ff0 (the default actual was `String_Types."="`),
+not reproduced in this repository. The runtime bodies of the primitives on
+wide_string and vss were not read for this table, and the "no Post" rows
+rely on the type declarations (`string_types.ads`, `vss-strings.ads`) only.
+
 On every backend the bodies are SPARK Off: the Post is trusted, not proved. It
 is checked at run time by `tests/src/eq_equivalence_test.adb`, built with
 `-gnata`, which checks the result of `"="` and an independent observer on
