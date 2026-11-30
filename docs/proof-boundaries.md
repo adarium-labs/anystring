@@ -18,7 +18,7 @@ Both use `--no-subprojects`, so dependency crates are never analysed.
 |-------------|----------|
 | `Length (Source)` | `Global => null` |
 | `Null_String_Value` | `Global => null`; `Post => Length (Null_String_Value'Result) = 0` |
-| `Empty_String` | On standard and wide_string `Empty_String : constant String_Type := Null_String_Value;`, so `Length (Empty_String) = 0` is provable. On wide_wide_string, uxstring and vss `Empty_String` is a deferred constant completed in the SPARK_Mode Off private part (on vss, `(Value => VSS_Operations.Null_Virtual_String)`), so its length is not provable there; the proof uses `Null_String_Value`, which has the same contract |
+| `Empty_String` | On standard and wide_string `Empty_String : constant String_Type := Null_String_Value;`, so `Length (Empty_String) = 0` is provable. On vss `Empty_String : constant String_Type := Null_String_Value;` is a full declaration in the SPARK On private part, so `Length (Empty_String) = 0` and `Is_Empty (Empty_String)` are provable from the Post of `Null_String_Value` (guard: `proof/src/empty_string_client.adb`, vss only). On wide_wide_string and uxstring `Empty_String` is a deferred constant completed in the SPARK_Mode Off private part, so its length is not provable there; the proof uses `Null_String_Value`, which has the same contract. Follow-up, not in this lot: give those two backends the same private-part arrangement |
 | `Is_Empty (Source)` | `Post => Is_Empty'Result = (Length (Source) = 0)` |
 | `"&"` String & String | `Pre => Length (Right) <= Natural'Last - Length (Left)`; `Post => Length ("&"'Result) = Length (Left) + Length (Right)` |
 | `"&"` String & Character, Character & String | `Pre => Length < Natural'Last`; `Post` adds 1 |
@@ -105,9 +105,12 @@ measurement is the orchestrator's.
 Evidence and limits. The proof client (`proof/src/eq_client.ads`) exercises
 only direct calls, with `use String_Types`. The box-default row is from an
 Aclida diagnosis run at 9d53ff0 (the default actual was `String_Types."="`),
-not reproduced in this repository. The runtime bodies of the primitives on
-wide_string and vss were not read for this table, and the "no Post" rows
-rely on the type declarations (`string_types.ads`, `vss-strings.ads`) only.
+not reproduced in this repository. The vss runtime path was read for this
+table: `String_Types."="` (`string_types.adb`) forwards to `VSS_Strings.Equal`,
+then `VSS_Operations."="`, then `VSS.Strings."="` (`vss-strings.adb:155`), which
+compares the byte size and then the bytes (`VSS.Implementation.UTF8_Strings.Is_Equal`,
+`vss-implementation-utf8_strings.adb:388`). The wide_string bodies were not read for
+this table; its "no Post" rows rely on the type declarations (`string_types.ads`) only.
 
 On every backend the bodies are SPARK Off: the Post is trusted, not proved. It
 is checked at run time by `tests/src/eq_equivalence_test.adb`, built with
@@ -240,8 +243,23 @@ standard and wide_string).
 ## vss: private String_Type
 
 `String_Type` on vss is a private record whose full view holds a
-`VSS.Strings.Virtual_String`, as on uxstring. Its `Wrap` / `Unwrap` bridge and
-`Empty_String` are in the `SPARK_Mode => Off` private part of `String_Types`.
+`VSS.Strings.Virtual_String`, as on uxstring. The private part of `String_Types`
+is SPARK On (no `SPARK_Mode (Off)` there). `Wrap` and `Unwrap` are SPARK On
+expression functions, proved. `Empty_String` is a full constant declaration
+initialised from `Null_String_Value`, so GNATprove sees the Post that gives
+`Length (Empty_String) = 0`.
+
+Why `Length` and `Null_String_Value` are completed in the private part. The
+declaration of `Empty_String` calls `Null_String_Value` while the specification
+is elaborated. That call runs the Post of `Null_String_Value`, which calls
+`Length`. A body in the package body would not be elaborated yet, and SPARK RM
+7.7(3) rejects the call (`call must appear within early call region`, found in the
+scratch build of the variant). So both are expression functions in the private
+part, with `SPARK_Mode => Off`: their contracts stay trusted, as on the other
+backends' bodies. No name is added to the public interface.
+
+Earlier, `Empty_String` was completed in a `SPARK_Mode (Off)` part, and the
+fact was lost at 4f2db49 (proof of `Length (Empty_String) = 0` medium, unproved).
 Every former rename of `string_types.ads` is a declaration with the same
 profile; the contracts that the renamed generic entities carried are restated
 (`Get_Length`, `Is_Null_Or_Empty`, `Get_Element`, `First_Index`,
