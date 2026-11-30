@@ -1,22 +1,17 @@
 -------------------------------------------------------------------------------
---  String_Types.Environment - environment-variable bridge re-exports
+--  String_Types.Environment - Environment-variable bridge (vss backend)
 --
 --  Copyright (c) 2025
 --  SPDX-License-Identifier: Apache-2.0
 -------------------------------------------------------------------------------
 
 --  @summary
---  Child package of String_Types exposing the Ada.Environment_Variables bridge.
+--  Child package of String_Types exposing the environment-variable bridge.
 --
 --  @description
---  Pure renames of the per-backend VSS_Environment implementation
---  package, so that consumers can opt in to the environment-variable API
---  with `with String_Types.Environment;` without forcing
---  Ada.Environment_Variables into the dependency closure of every
---  `with String_Types;`.
---
---  Public surface is identical across all five backends
---  (FUNC-FACADE-003), only the rename targets differ.
+--  Wrappers over VSS_Environment. The callback types take String_Type
+--  arguments (the façade's private type), so Iterate_Env adapts each
+--  callback to the Virtual_String-based VSS_Environment.Iterate_Env.
 --
 --  @relation FUNC-FACADE-002, FUNC-FACADE-003, FUNC-FACADE-007, NFR-FACADE-002
 
@@ -24,31 +19,27 @@ with VSS_Environment;
 
 package String_Types.Environment with SPARK_Mode => Off is
 
-   subtype Env_Processor is VSS_Environment.Env_Processor;
-   subtype Env_Filter    is VSS_Environment.Env_Filter;
+   type Env_Processor is not null access procedure
+     (Name : String_Type; Value : String_Type);
 
-   function Get_Env (Name : String_Type) return String_Type
-     renames VSS_Environment.Get_Env;
+   type Env_Filter is not null access function
+     (Name : String_Type; Value : String_Type) return Boolean;
 
-   function Get_Env (Name : String_Type; Default : String_Type) return String_Type
-     renames VSS_Environment.Get_Env;
+   function Get_Env (Name : String_Type) return String_Type;
 
-   function Env_Exists (Name : String_Type) return Boolean
-     renames VSS_Environment.Env_Exists;
+   function Get_Env (Name : String_Type; Default : String_Type) return String_Type;
 
-   function Set_Env (Name : String_Type; Value : String_Type) return Boolean
-     renames VSS_Environment.Set_Env;
+   function Env_Exists (Name : String_Type) return Boolean;
 
-   function Clear_Env (Name : String_Type) return Boolean
-     renames VSS_Environment.Clear_Env;
+   function Set_Env (Name : String_Type; Value : String_Type) return Boolean;
+
+   function Clear_Env (Name : String_Type) return Boolean;
 
    function Clear_Env return Boolean
      renames VSS_Environment.Clear_Env;
 
-   function Iterate_Env (Process : Env_Processor) return Boolean
-     renames VSS_Environment.Iterate_Env;
+   function Iterate_Env (Process : Env_Processor) return Boolean;
 
-   function Iterate_Env (Include : Env_Filter; Process : Env_Processor) return Boolean
-     renames VSS_Environment.Iterate_Env;
+   function Iterate_Env (Include : Env_Filter; Process : Env_Processor) return Boolean;
 
 end String_Types.Environment;

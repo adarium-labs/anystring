@@ -6,13 +6,25 @@
 -------------------------------------------------------------------------------
 
 --  @summary
---  Re-exports string types and operations from the VSS instantiation.
+--  The vss variant of String_Types, over VSS.Strings.Virtual_String.
 --
 --  @description
---  This is the VSS variant of String_Types. It provides full Unicode
---  support backed by VSS.Strings.Virtual_String. Length and Element
---  operate on Unicode code points (Virtual_Character), matching the
---  uxstring backend's semantics.
+--  String_Type is PRIVATE on this backend, as on wide_wide_string and
+--  uxstring. Its full view (in the private part) holds a Virtual_String, and
+--  the only bridge between the two, Wrap and Unwrap, is private too: it is
+--  visible to this package and its children, never to a client. So the
+--  operation set is the one façade-owned operation set of this package: a
+--  client can build or change a value only through it.
+--
+--  Length and Element operate on Unicode code points (Virtual_Character),
+--  matching the uxstring backend's semantics.
+--
+--  The public surface is the same as on the other backends. Only the full
+--  views of the private types differ.
+--
+--  Every subprogram whose body is SPARK_Mode Off carries Global => null
+--  (trusted, like Length). The Virtual_String representation is not
+--  SPARK-annotated, so without it GNATprove infers memory-output globals.
 --
 --  To use this variant, set `STRING_TYPE` environment variable to `vss`.
 
@@ -20,47 +32,49 @@ with Ada.Containers;
 with Anystrings_Invalid_Policy;
 with Anystrings_UTF_8;
 with VSS.Strings;
-with String_Empty_Value;
 with VSS_Operations;
-with VSS_Strings;
-with VSS_UTF_8_Bridge;
 with VSS_UTF_8_Results;
-with VSS_WWS_Bridge;
 with VSS_WWS_Decode_Results;
 
 package String_Types
   with SPARK_Mode
 is
 
-   subtype String_Type is VSS.Strings.Virtual_String;
+   type String_Type is private;
    subtype Character_Type is Wide_Wide_Character;
 
    function Length (Source : String_Type) return Natural
-   is (String_Empty_Value.Length (Source))
    with Global => null;
 
    function Is_Empty (Source : String_Type) return Boolean
    with Global => null, Post => Is_Empty'Result = (Length (Source) = 0);
 
    function Null_String_Value return String_Type
-   is (String_Empty_Value.Null_String_Value)
    with Global => null, Post => Length (Null_String_Value'Result) = 0;
 
-   Empty_String : constant String_Type := Null_String_Value;
+   --  Completed in the private part (a deferred constant).
+   Empty_String : constant String_Type;
 
-   function Get_Length (Source : String_Type) return Natural renames VSS_Strings.Get_Length;
+   function Get_Length (Source : String_Type) return Natural
+   with Global => null, Post => Get_Length'Result = Length (Source);
 
-   function Is_Null_Or_Empty (Source : String_Type) return Boolean renames VSS_Strings.Is_Null_Or_Empty;
+   function Is_Null_Or_Empty (Source : String_Type) return Boolean
+   with Global => null, Post => Is_Null_Or_Empty'Result = Is_Empty (Source);
 
-   function Element (Source : String_Type; Index : Positive) return Character_Type renames VSS_Operations.Element;
+   function Element (Source : String_Type; Index : Positive) return Character_Type
+   with Global => null;
 
-   function Get_Element (Source : String_Type; Index : Positive) return Character_Type renames VSS_Strings.Get_Element;
+   function Get_Element (Source : String_Type; Index : Positive) return Character_Type
+   with Global => null, Pre => Index <= Length (Source) and then not Is_Empty (Source);
 
-   function First_Index (Source : String_Type) return Positive renames VSS_Strings.First_Index;
+   function First_Index (Source : String_Type) return Positive
+   with Global => null, Pre => not Is_Empty (Source);
 
-   function Last_Index (Source : String_Type) return Natural renames VSS_Strings.Last_Index;
+   function Last_Index (Source : String_Type) return Natural
+   with Global => null;
 
-   function Contains (Source : String_Type; Pattern : String_Type) return Boolean renames VSS_Strings.Contains;
+   function Contains (Source : String_Type; Pattern : String_Type) return Boolean
+   with Global => null;
 
    function "&" (Left : String_Type; Right : String_Type) return String_Type
    with
@@ -110,7 +124,8 @@ is
      Pre    => Length (New_Item) <= Natural'Last - Length (Source),
      Post   => Length (Source) = Length (Source'Old) + Length (New_Item);
 
-   function To_UTF_8 (Source : String_Type) return String renames VSS_Operations.To_UTF_8;
+   function To_UTF_8 (Source : String_Type) return String
+   with Global => null;
 
    --  @summary Equality of the stored UTF-8 bytes. VSS compares the byte size
    --  and then the bytes (VSS.Implementation.UTF8_Strings.Is_Equal), so this
@@ -119,6 +134,7 @@ is
    --  Not a primitive of the runtime type: record composition uses
    --  VSS.Strings."=", which has no contract (docs/proof-boundaries.md,
    --  "Where the contracted = is the one used").
+   overriding
    function "=" (Left, Right : String_Type) return Boolean
    with
      Global => null,
@@ -127,13 +143,17 @@ is
        = (Length (Left) = Length (Right)
           and then To_UTF_8 (Left) = To_UTF_8 (Right));
 
-   function "<" (Left, Right : String_Type) return Boolean renames VSS_Strings.Less_Than;
+   function "<" (Left, Right : String_Type) return Boolean
+   with Global => null;
 
-   function "<=" (Left, Right : String_Type) return Boolean renames VSS_Strings.Less_Or_Equal;
+   function "<=" (Left, Right : String_Type) return Boolean
+   with Global => null;
 
-   function ">" (Left, Right : String_Type) return Boolean renames VSS_Strings.Greater_Than;
+   function ">" (Left, Right : String_Type) return Boolean
+   with Global => null;
 
-   function ">=" (Left, Right : String_Type) return Boolean renames VSS_Strings.Greater_Or_Equal;
+   function ">=" (Left, Right : String_Type) return Boolean
+   with Global => null;
 
    function To_String_Type (Source : String) return String_Type
    with Global => null, Post => Length (To_String_Type'Result) = Source'Length;
@@ -159,28 +179,30 @@ is
 
    function "=" (Left, Right : UTF_8_Decode_Error) return Boolean renames Anystrings_UTF_8."=";
 
-   subtype UTF_8_Decode_Result is VSS_UTF_8_Results.UTF_8_Decode_Result;
+   --  Private on this backend (it holds a String_Type), see the full view below.
+   type UTF_8_Decode_Result is private;
 
-   function From_UTF_8 (Source : String) return UTF_8_Decode_Result renames VSS_UTF_8_Bridge.From_UTF_8_VSS;
+   function From_UTF_8 (Source : String) return UTF_8_Decode_Result
+   with Global => null;
 
    --  ----- Wide_Wide_String boundary (code-point interchange) -----
 
    --  @summary Extract the storage as a Wide_Wide_String of code-points.
    --  Total; never raises. VSS stores validated Unicode scalars.
    function To_Wide_Wide_String (Source : String_Type) return Wide_Wide_String
-   renames VSS_Operations.To_Wide_Wide_String;
+   with Global => null;
 
    --  @summary Number of code points To_Wide_Wide_String (Source) yields.
    --  Equal to To_Wide_Wide_String (Source)'Length. Linear, allocation-free.
    function Code_Point_Length (Source : String_Type) return Natural
-   renames VSS_Operations.Code_Point_Length;
+   with Global => null;
 
    --  @summary Build a String_Type from a Wide_Wide_String. Total; never
    --  raises. Surrogate code-points and values greater than U+10FFFF are
    --  substituted with `Invalid_Substitute_Codepoint` before being
    --  embedded in the result.
    function From_Wide_Wide_String (Source : Wide_Wide_String) return String_Type
-   renames VSS_Operations.From_Wide_Wide_String;
+   with Global => null;
 
    --  @summary The Unicode code-point this backend emits for invalid input
    --  code-points (surrogates or values > U+10FFFF). The vss backend uses
@@ -208,27 +230,34 @@ is
 
    subtype WWS_Failure is Anystrings_Invalid_Policy.WWS_Failure;
 
-   subtype WWS_Decode_Result is VSS_WWS_Decode_Results.WWS_Decode_Result;
+   --  Private on this backend (it holds a String_Type), like UTF_8_Decode_Result.
+   type WWS_Decode_Result is private;
 
-   function Is_Ok (R : WWS_Decode_Result) return Boolean renames VSS_WWS_Decode_Results.Is_Ok;
+   function Is_Ok (R : WWS_Decode_Result) return Boolean
+   with Global => null;
 
-   function Get_Value (R : WWS_Decode_Result) return String_Type renames VSS_WWS_Decode_Results.Get_Value;
+   function Get_Value (R : WWS_Decode_Result) return String_Type
+   with Global => null, Pre => Is_Ok (R);
 
    function Get_Value_Or (R : WWS_Decode_Result; Fallback : String_Type) return String_Type
-   renames VSS_WWS_Decode_Results.Get_Value_Or;
+   with
+     Global => null,
+     Post =>
+       (if Is_Ok (R) then Get_Value_Or'Result = Get_Value (R)
+        else Get_Value_Or'Result = Fallback);
 
-   function Get_Error (R : WWS_Decode_Result) return WWS_Failure renames VSS_WWS_Decode_Results.Get_Error;
+   function Get_Error (R : WWS_Decode_Result) return WWS_Failure
+   with Global => null, Pre => not Is_Ok (R);
 
    function From_Wide_Wide_String_With_Substitute
      (Source : Wide_Wide_String; Substitute : Wide_Wide_Character) return String_Type
-   is (VSS_Operations.From_Wide_Wide_String_With_Substitute (Source, Substitute))
    with Pre => Anystrings_Invalid_Policy.Is_Valid_Scalar (Substitute), SPARK_Mode => Off;
 
    function From_Wide_Wide_String_Skip_Invalid (Source : Wide_Wide_String) return String_Type
-   renames VSS_Operations.From_Wide_Wide_String_Skip_Invalid;
+   with Global => null;
 
    function From_Wide_Wide_String_Checked (Source : Wide_Wide_String) return WWS_Decode_Result
-   renames VSS_WWS_Bridge.From_Wide_Wide_String_VSS_Checked;
+   with Global => null;
 
    function From_Wide_Wide_String_Policy
      (Source     : Wide_Wide_String;
@@ -245,23 +274,34 @@ is
        and then (if Policy = Substitute_With then Anystrings_Invalid_Policy.Is_Valid_Scalar (Substitute)),
      SPARK_Mode => Off;
 
-   function Is_Ok (R : UTF_8_Decode_Result) return Boolean renames VSS_UTF_8_Results.Is_Ok;
+   function Is_Ok (R : UTF_8_Decode_Result) return Boolean
+   with Global => null;
 
-   function Get_Value (R : UTF_8_Decode_Result) return String_Type renames VSS_UTF_8_Results.Get_Value;
+   function Get_Value (R : UTF_8_Decode_Result) return String_Type
+   with Global => null, Pre => Is_Ok (R);
 
    --  @relation FUNC-UTF8-014, NFR-UTF8-002
    function Get_Value_Or (R : UTF_8_Decode_Result; Fallback : String_Type) return String_Type
-   renames VSS_UTF_8_Results.Get_Value_Or;
+   with
+     Global => null,
+     Post =>
+       (if Is_Ok (R) then Get_Value_Or'Result = Get_Value (R)
+        else Get_Value_Or'Result = Fallback);
 
-   function Get_Error (R : UTF_8_Decode_Result) return UTF_8_Decode_Error renames VSS_UTF_8_Results.Get_Error;
+   function Get_Error (R : UTF_8_Decode_Result) return UTF_8_Decode_Error
+   with Global => null, Pre => not Is_Ok (R);
 
-   function As_UTF_8 (Source : String_Type) return String renames VSS_Strings.As_UTF_8;
+   function As_UTF_8 (Source : String_Type) return String
+   with Global => null;
 
-   function Decode_UTF_8 (Source : String) return UTF_8_Decode_Result renames VSS_Strings.Decode_UTF_8;
+   function Decode_UTF_8 (Source : String) return UTF_8_Decode_Result
+   with Global => null;
 
-   function UTF_8_Is_Valid (Source : String) return Boolean renames VSS_Strings.UTF_8_Is_Valid;
+   function UTF_8_Is_Valid (Source : String) return Boolean
+   with Global => null, Post => UTF_8_Is_Valid'Result = Is_Ok (From_UTF_8 (Source));
 
-   function Hash (Key : String_Type) return Ada.Containers.Hash_Type renames VSS_Operations.Hash;
+   function Hash (Key : String_Type) return Ada.Containers.Hash_Type
+   with Global => null;
 
    function Slice (Source : String_Type; Low : Positive; High : Natural) return String_Type
    with
@@ -269,36 +309,35 @@ is
      Pre    => Low - 1 <= Length (Source) and then High <= Length (Source),
      Post   => Length (Slice'Result) = (if High < Low then 0 else High - Low + 1);
 
-   function Index (Source : String_Type; Pattern : String_Type) return Natural renames VSS_Operations.Index;
+   function Index (Source : String_Type; Pattern : String_Type) return Natural
+   with Global => null;
 
-   function Index (Source : String_Type; Pattern : String) return Natural renames VSS_Operations.Index_Latin_1;
+   function Index (Source : String_Type; Pattern : String) return Natural
+   with Global => null;
 
    function Index_From (Source : String_Type; Pattern : String_Type; Starting_At : Positive) return Natural
-   renames VSS_Operations.Index_From;
+   with Global => null;
 
    function Index_From (Source : String_Type; Pattern : String; Starting_At : Positive) return Natural
-   is (VSS_Operations.Index_From (Source, VSS_Operations.To_Virtual_String (Pattern), Starting_At))
    with SPARK_Mode => Off;
 
    function Index_Reverse (Source : String_Type; Pattern : String_Type) return Natural
-   renames VSS_Operations.Index_Reverse;
+   with Global => null;
 
    function Replace (Source : String_Type; Pattern : String_Type; By : String_Type) return String_Type
-   renames VSS_Strings.Replace;
+   with Global => null;
 
    function Replace (Source : String_Type; Pattern : String; By : String_Type) return String_Type
-   is (VSS_Strings.Replace (Source, VSS_Operations.To_Virtual_String (Pattern), By))
    with SPARK_Mode => Off;
 
    function Replace (Source : String_Type; Pattern : String_Type; By : String) return String_Type
-   is (VSS_Strings.Replace (Source, Pattern, VSS_Operations.To_Virtual_String (By)))
    with SPARK_Mode => Off;
 
    function Head (Source : String_Type; Count : Natural; Pad : Character_Type) return String_Type
-   renames VSS_Strings.Head;
+   with Global => null;
 
    function Tail (Source : String_Type; Count : Natural; Pad : Character_Type) return String_Type
-   renames VSS_Strings.Tail;
+   with Global => null;
 
    --  @summary Length, in the backend's Length unit, of To_Lower (Source) and
    --  To_Upper (Source), computed without building the result (pass 1 of the
@@ -334,17 +373,20 @@ is
    function Simple_To_Lower (Source : String_Type) return String_Type
    with Global => null, Post => Length (Simple_To_Lower'Result) = Length (Source);
 
-
-   function Starts_With (Source : String_Type; Prefix : String_Type) return Boolean renames VSS_Operations.Starts_With;
+   function Starts_With (Source : String_Type; Prefix : String_Type) return Boolean
+   with Global => null;
 
    function Starts_With (Source : String_Type; Prefix : String) return Boolean
-   renames VSS_Operations.Starts_With_Latin_1;
+   with Global => null;
 
-   function Ends_With (Source : String_Type; Suffix : String_Type) return Boolean renames VSS_Operations.Ends_With;
+   function Ends_With (Source : String_Type; Suffix : String_Type) return Boolean
+   with Global => null;
 
-   function Trim (Source : String_Type) return String_Type renames VSS_Operations.Trim;
+   function Trim (Source : String_Type) return String_Type
+   with Global => null;
 
-   function From_Character (C : Character_Type) return String_Type renames VSS_Operations.From_Character;
+   function From_Character (C : Character_Type) return String_Type
+   with Global => null;
 
    function Is_Equals_Sign (C : Character_Type) return Boolean
    is (Wide_Wide_Character'Pos (C) = Character'Pos ('='));
@@ -360,30 +402,69 @@ is
    --  ASCII + Unicode Space_Separator. Is_Line_Terminator covers LF, CR,
    --  NEL (U+0085), LS (U+2028), PS (U+2029).
 
-   function Is_Alphanumeric (C : Character_Type) return Boolean renames VSS_Operations.Char_Is_Alphanumeric;
+   function Is_Alphanumeric (C : Character_Type) return Boolean
+   with Global => null;
 
-   function Is_Control (C : Character_Type) return Boolean renames VSS_Operations.Char_Is_Control;
+   function Is_Control (C : Character_Type) return Boolean
+   with Global => null;
 
-   function Is_Digit (C : Character_Type) return Boolean renames VSS_Operations.Char_Is_Digit;
+   function Is_Digit (C : Character_Type) return Boolean
+   with Global => null;
 
-   function Is_Graphic (C : Character_Type) return Boolean renames VSS_Operations.Char_Is_Graphic;
+   function Is_Graphic (C : Character_Type) return Boolean
+   with Global => null;
 
-   function Is_Hex_Digit (C : Character_Type) return Boolean renames VSS_Operations.Char_Is_Hex_Digit;
+   function Is_Hex_Digit (C : Character_Type) return Boolean
+   with Global => null;
 
-   function Is_Letter (C : Character_Type) return Boolean renames VSS_Operations.Char_Is_Letter;
+   function Is_Letter (C : Character_Type) return Boolean
+   with Global => null;
 
-   function Is_Line_Terminator (C : Character_Type) return Boolean renames VSS_Operations.Char_Is_Line_Terminator;
+   function Is_Line_Terminator (C : Character_Type) return Boolean
+   with Global => null;
 
-   function Is_Lower (C : Character_Type) return Boolean renames VSS_Operations.Char_Is_Lower;
+   function Is_Lower (C : Character_Type) return Boolean
+   with Global => null;
 
-   function Is_Upper (C : Character_Type) return Boolean renames VSS_Operations.Char_Is_Upper;
+   function Is_Upper (C : Character_Type) return Boolean
+   with Global => null;
 
-   function Is_Whitespace (C : Character_Type) return Boolean renames VSS_Operations.Char_Is_Whitespace;
+   function Is_Whitespace (C : Character_Type) return Boolean
+   with Global => null;
 
-   function To_Lower (C : Character_Type) return Character_Type renames VSS_Operations.Char_To_Lower;
+   function To_Lower (C : Character_Type) return Character_Type
+   with Global => null;
 
-   function To_Upper (C : Character_Type) return Character_Type renames VSS_Operations.Char_To_Upper;
+   function To_Upper (C : Character_Type) return Character_Type
+   with Global => null;
 
    ---------------------------------------------------------------------------
+
+private
+   pragma SPARK_Mode (Off);
+
+   --  The full view of String_Type, and the only bridge to the Virtual_String
+   --  representation. Wrap and Unwrap are private: a client cannot name them.
+   --  The children of String_Types see this part and use the bridge.
+
+   type String_Type is record
+      Value : VSS.Strings.Virtual_String;
+   end record;
+
+   function Wrap (Source : VSS.Strings.Virtual_String) return String_Type
+   is ((Value => Source));
+
+   function Unwrap (Source : String_Type) return VSS.Strings.Virtual_String
+   is (Source.Value);
+
+   Empty_String : constant String_Type := (Value => VSS_Operations.Null_Virtual_String);
+
+   type UTF_8_Decode_Result is record
+      Inner : VSS_UTF_8_Results.UTF_8_Decode_Result;
+   end record;
+
+   type WWS_Decode_Result is record
+      Inner : VSS_WWS_Decode_Results.WWS_Decode_Result;
+   end record;
 
 end String_Types;

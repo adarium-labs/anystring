@@ -1,5 +1,5 @@
 -------------------------------------------------------------------------------
---  String_Types.Directories - Ada.Directories bridge re-exports
+--  String_Types.Directories - Ada.Directories bridge (vss backend)
 --
 --  Copyright (c) 2025
 --  SPDX-License-Identifier: Apache-2.0
@@ -9,13 +9,9 @@
 --  Child package of String_Types exposing the Ada.Directories bridge.
 --
 --  @description
---  Pure renames of the per-backend VSS_Directories implementation
---  package, so that consumers can opt in to the filesystem API with
---  `with String_Types.Directories;` without forcing Ada.Directories into
---  the dependency closure of every `with String_Types;`.
---
---  Public surface is identical across all five backends
---  (FUNC-FACADE-003), only the rename targets differ.
+--  Wrappers over VSS_Directories. String_Type is private in String_Types,
+--  so every subprogram that takes a path is a wrapper whose body unwraps it.
+--  The File_Kind subtype and its constants are unchanged renamings.
 --
 --  @relation FUNC-FACADE-002, FUNC-FACADE-003, FUNC-FACADE-008, NFR-FACADE-002
 
@@ -32,19 +28,14 @@ package String_Types.Directories with SPARK_Mode => Off is
    function "=" (Left, Right : File_Kind) return Boolean
      renames VSS_Directories."=";
 
-   function Exists (Path : String_Type) return Boolean
-     renames VSS_Directories.Exists;
+   function Exists (Path : String_Type) return Boolean;
 
-   function Kind (Path : String_Type) return File_Kind
-     renames VSS_Directories.Kind;
+   function Kind (Path : String_Type) return File_Kind;
 
-   function Create_Directory (Path : String_Type) return Boolean
-     renames VSS_Directories.Create_Directory;
+   function Create_Directory (Path : String_Type) return Boolean;
 
-   function Delete_File (Path : String_Type) return Boolean
-     renames VSS_Directories.Delete_File;
+   function Delete_File (Path : String_Type) return Boolean;
 
-   function Rename (Old_Path, New_Path : String_Type) return Boolean
-     renames VSS_Directories.Rename;
+   function Rename (Old_Path, New_Path : String_Type) return Boolean;
 
 end String_Types.Directories;

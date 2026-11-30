@@ -101,7 +101,7 @@ project Anystrings is
             when "uxstring" =>
                Width_Excluded := ("uxstring_width.ads", "uxstring_width.adb", "string_types-width.ads", "string_types-width.adb");
             when "vss" =>
-               Width_Excluded := ("vss_width.ads", "vss_width.adb", "string_types-width.ads");
+               Width_Excluded := ("vss_width.ads", "vss_width.adb", "string_types-width.ads", "string_types-width.adb");
             when "custom" =>
                null;
          end case;
