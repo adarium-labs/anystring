@@ -17,8 +17,8 @@
 --  True without checking.
 package Octet_Round_Trip_Probe is
 
-   --  True when To_UTF_8 (To_String_Type (Raw)) equals Raw (standard). Always True
-   --  on the other backends. Raw may have any lower bound.
+   --  True when To_UTF_8 (To_String_Type (Raw)) equals Raw and starts at 1
+   --  (standard). Always True on the other backends. Raw may have any lower bound.
    function Round_Trip_Holds (Raw : String) return Boolean;
 
 end Octet_Round_Trip_Probe;

@@ -227,7 +227,9 @@ package Standard_String_Operations is
    with
      SPARK_Mode => On,
      Global     => null,
-     Post       => To_UTF_8'Result = To_String (Source);
+     Post       =>
+       To_UTF_8'Result = To_String (Source)
+       and then To_UTF_8'Result'First = 1;
 
    --  Wide_Wide_String Boundary
 

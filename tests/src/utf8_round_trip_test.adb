@@ -218,7 +218,8 @@ package body UTF8_Round_Trip_Test is
    --  @relation FUNC-CONV-001, FUNC-UTF8-003
    --  The standard backend stores bytes verbatim: To_UTF_8 (To_String_Type (S))
    --  = S for any byte sequence, ill-formed UTF-8 included, whatever the lower
-   --  bound of S. Checked through the probe (standard only; see the probe spec).
+   --  bound of S, and the emitted string starts at 1 (To_UTF_8 postcondition).
+   --  Checked through the probe (standard only; see the probe spec).
    procedure Test_Octet_Round_Trip_Ill_Formed
      (T : in out AUnit.Test_Cases.Test_Case'Class)
    is
@@ -239,7 +240,7 @@ package body UTF8_Round_Trip_Test is
       Assert (Octet_Round_Trip_Probe.Round_Trip_Holds (Lone_Cont),
               "80 (lone continuation): To_UTF_8 (To_String_Type (S)) shall equal S");
       Assert (Octet_Round_Trip_Probe.Round_Trip_Holds (Offset),
-              "String (5 .. 7) with 'First /= 1: To_UTF_8 (To_String_Type (S)) shall equal S");
+              "String (5 .. 7): To_UTF_8 (To_String_Type (S)) shall equal S with 'First = 1");
    end Test_Octet_Round_Trip_Ill_Formed;
 
 end UTF8_Round_Trip_Test;

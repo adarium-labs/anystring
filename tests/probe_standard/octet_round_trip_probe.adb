@@ -10,9 +10,10 @@ with String_Types;
 package body Octet_Round_Trip_Probe is
 
    function Round_Trip_Holds (Raw : String) return Boolean is
-      Stored : constant String_Types.String_Type := String_Types.To_String_Type (Raw);
+      Stored  : constant String_Types.String_Type := String_Types.To_String_Type (Raw);
+      Emitted : constant String := String_Types.To_UTF_8 (Stored);
    begin
-      return String_Types.To_UTF_8 (Stored) = Raw;
+      return Emitted = Raw and then Emitted'First = 1;
    end Round_Trip_Holds;
 
 end Octet_Round_Trip_Probe;
