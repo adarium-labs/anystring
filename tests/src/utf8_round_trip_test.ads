@@ -66,4 +66,8 @@ private
    procedure Test_Round_Trip_Supplementary_Plane_If_Supported
      (T : in out AUnit.Test_Cases.Test_Case'Class);
 
+   --  @relation FUNC-CONV-001, FUNC-UTF8-003
+   procedure Test_Octet_Round_Trip_Ill_Formed
+     (T : in out AUnit.Test_Cases.Test_Case'Class);
+
 end UTF8_Round_Trip_Test;

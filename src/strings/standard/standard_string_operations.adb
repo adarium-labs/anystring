@@ -136,7 +136,9 @@ package body Standard_String_Operations is
    --  @relation FUNC-UTF8-003, FUNC-UTF8-005, FUNC-UTF8-006,
    --            FUNC-CONV-001, FUNC-CONV-003, FUNC-CONV-011,
    --            NFR-UTF8-007, NFR-UTF8-010
-   function To_UTF_8 (Source : Unbounded_String) return String is
+   function To_UTF_8 (Source : Unbounded_String) return String
+   with SPARK_Mode => On
+   is
    begin
       --  Per FUNC-CONV-001 storage is UTF-8; emission is byte-identity.
       --  Prior implementation called Ada.Strings.UTF_Encoding.Strings.Encode

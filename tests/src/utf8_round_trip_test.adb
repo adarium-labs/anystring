@@ -11,6 +11,7 @@
 with AUnit.Assertions; use AUnit.Assertions;
 with AUnit.Test_Cases; use AUnit.Test_Cases;
 with String_Types;     use String_Types;
+with Octet_Round_Trip_Probe;
 
 package body UTF8_Round_Trip_Test is
 
@@ -41,6 +42,9 @@ package body UTF8_Round_Trip_Test is
       Add_Routine
         (T, (Routine      => Test_Round_Trip_Supplementary_Plane_If_Supported'Access,
              Routine_Name => AUnit.Format ("Round-trip of supplementary-plane char if backend supports it")));
+      Add_Routine
+        (T, (Routine      => Test_Octet_Round_Trip_Ill_Formed'Access,
+             Routine_Name => AUnit.Format ("Octet round-trip of ill-formed and offset bytes reproduces input")));
    end Register_Tests;
 
    --------------------------------------------------------------------------
@@ -209,5 +213,33 @@ package body UTF8_Round_Trip_Test is
          end;
       end if;
    end Test_Round_Trip_Supplementary_Plane_If_Supported;
+
+   --------------------------------------------------------------------------
+   --  @relation FUNC-CONV-001, FUNC-UTF8-003
+   --  The standard backend stores bytes verbatim: To_UTF_8 (To_String_Type (S))
+   --  = S for any byte sequence, ill-formed UTF-8 included, whatever the lower
+   --  bound of S. Checked through the probe (standard only; see the probe spec).
+   procedure Test_Octet_Round_Trip_Ill_Formed
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is
+      pragma Unreferenced (T);
+      Lead_Then_ASCII : constant String :=
+        Character'Val (16#C3#) & Character'Val (16#28#);
+      Lone_Ff         : constant String := (1 => Character'Val (16#FF#));
+      Lone_Cont       : constant String := (1 => Character'Val (16#80#));
+      Offset          : constant String (5 .. 7) :=
+        (Character'Val (16#FF#), Character'Val (16#00#), Character'Val (16#C3#));
+   begin
+      Assert (Octet_Round_Trip_Probe.Round_Trip_Holds (""),
+              "Empty string: To_UTF_8 (To_String_Type (S)) shall equal S");
+      Assert (Octet_Round_Trip_Probe.Round_Trip_Holds (Lead_Then_ASCII),
+              "C3 28 (ill-formed): To_UTF_8 (To_String_Type (S)) shall equal S");
+      Assert (Octet_Round_Trip_Probe.Round_Trip_Holds (Lone_Ff),
+              "FF (ill-formed): To_UTF_8 (To_String_Type (S)) shall equal S");
+      Assert (Octet_Round_Trip_Probe.Round_Trip_Holds (Lone_Cont),
+              "80 (lone continuation): To_UTF_8 (To_String_Type (S)) shall equal S");
+      Assert (Octet_Round_Trip_Probe.Round_Trip_Holds (Offset),
+              "String (5 .. 7) with 'First /= 1: To_UTF_8 (To_String_Type (S)) shall equal S");
+   end Test_Octet_Round_Trip_Ill_Formed;
 
 end UTF8_Round_Trip_Test;

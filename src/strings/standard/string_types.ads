@@ -129,7 +129,11 @@ is
 
    function To_String_Type (Source : String) return String_Type
    is (Ada.Strings.Unbounded.To_Unbounded_String (Source))
-   with Global => null, Post => Length (To_String_Type'Result) = Source'Length;
+   with
+     Global => null,
+     Post   =>
+       Length (To_String_Type'Result) = Source'Length
+       and then Standard_String_Operations.To_UTF_8 (To_String_Type'Result) = Source;
 
    function To_Latin_1 (Source : String_Type) return String renames Standard_String_Operations.To_Latin_1;
 

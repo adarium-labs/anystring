@@ -223,7 +223,11 @@ package Standard_String_Operations is
    --  @return        The stored UTF-8 byte sequence.
    --  @relation FUNC-UTF8-003, FUNC-UTF8-005, FUNC-UTF8-006, FUNC-CONV-001,
    --            FUNC-CONV-003, FUNC-CONV-011, NFR-UTF8-007, NFR-UTF8-010
-   function To_UTF_8 (Source : Unbounded_String) return String;
+   function To_UTF_8 (Source : Unbounded_String) return String
+   with
+     SPARK_Mode => On,
+     Global     => null,
+     Post       => To_UTF_8'Result = To_String (Source);
 
    --  Wide_Wide_String Boundary
 
